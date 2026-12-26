@@ -1,0 +1,110 @@
+id = "ch00_02_borrowing"
+chapter = 0
+order = 2
+is_capstone = false
+chapter_roman = "0.2"
+chapter_title = "Pre-Rust Primer"
+title = "Borrowing & Memory Safety"
+subtitle = "Ch. 0.2 — Shared (&T) vs Exclusive (&mut T) Leases"
+points = 50
+promotion = "Borrowing cleared — next: Structs & impl"
+
+brief = '''
+Instead of a garbage collector or manual `malloc`/`free`, Rust tracks a single owner for every value and lets functions temporarily borrow data via references (`&T` to read, `&mut T` to mutate in place).
+
+Implement read-only borrows over `&str` and `&[i32]`, and an in-place mutation over `&mut String`.
+'''
+
+examples = '''
+count_words("rust has no gc") => 4
+max_value(&[3, 9, 2])         => Some(9)
+append_suffix(&mut s, "!")    => mutates `s` in place without cloning
+'''
+
+docs_why = '''
+Passing data by value transfers ownership (a move), which would force constant cloning if every helper took ownership. Raw C pointers avoid copies, but allow dangling pointers and simultaneous read/write data races.
+
+Rust references enforce one compile-time rule: you may have **any number of shared reads (`&T`)** OR **one exclusive write (`&mut T`)**, never both at once.
+'''
+
+docs_how = '''
+1. Borrow a string slice (`&str`) read-only:
+~~~rust
+text.split_whitespace().count()
+~~~
+
+2. Borrow a numeric slice (`&[i32]`) and find its maximum:
+~~~rust
+nums.iter().copied().max()
+~~~
+
+3. Mutate a caller-owned `String` via `&mut String`:
+~~~rust
+buf.push_str(suffix);
+~~~
+'''
+
+docs_under_the_hood = '''
+At runtime, `&T` and `&mut T` compile down to plain machine pointers (slices like `&str` and `&[i32]` are fat pointers: `(ptr, len)`).
+
+Zero reference counting, zero GC scanning, and zero runtime borrow flags—every safety guarantee is verified by the borrow checker before LLVM emits machine code.
+'''
+
+hints = [
+  'In `count_words`, call `text.split_whitespace().count()`.',
+  'In `max_value`, call `nums.iter().copied().max()`.',
+  'In `append_suffix`, call `buf.push_str(suffix);`.'
+]
+
+steward_tips = [
+  'Notice the tests keep using `sentence` and `buf` after calling your functions—that works only because you borrowed them instead of taking ownership.',
+  'Prefer `&str` over `&String` and `&[T]` over `&Vec<T>` in parameters; slices accept both owned and borrowed inputs.'
+]
+
+starter_code = '''
+// Ch. 0.2: Borrowing & Memory Safety
+pub fn count_words(text: &str) -> usize {
+    let _ = text;
+    0
+}
+
+pub fn max_value(nums: &[i32]) -> Option<i32> {
+    let _ = nums;
+    None
+}
+
+pub fn append_suffix(buf: &mut String, suffix: &str) {
+    let _ = (buf, suffix);
+}
+'''
+
+tests = '''
+#[test]
+fn counts_words_without_taking_ownership() {
+    let sentence = String::from("rust has no gc");
+    assert_eq!(count_words(&sentence), 4);
+    assert_eq!(count_words("   "), 0);
+    assert_eq!(sentence.len(), 14);
+}
+
+#[test]
+fn finds_max_on_borrowed_slice() {
+    let data = vec![4, 12, -3, 7];
+    assert_eq!(max_value(&data), Some(12));
+    assert_eq!(max_value(&[]), None);
+    assert_eq!(data.len(), 4);
+}
+
+#[test]
+fn mutates_string_in_place() {
+    let mut msg = String::from("rust");
+    append_suffix(&mut msg, "-lang");
+    assert_eq!(msg, "rust-lang");
+}
+'''
+
+requirements = [
+  { label = 'Count whitespace-separated words on `&str` in `count_words`', test_name = "counts_words_without_taking_ownership" },
+  { label = 'Return maximum value from `&[i32]` in `max_value`', test_name = "finds_max_on_borrowed_slice" },
+  { label = 'Append `suffix` onto `buf` in place in `append_suffix`', test_name = "mutates_string_in_place" },
+]

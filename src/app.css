@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+:root {
+  --bg-root: #170e10;
+  --bg-panel: #211417;
+  --bg-card: #2a191d;
+  --bg-editor: #140c0e;
+  --border: #45292f;
+  --border-soft: #351f24;
+  --text-main: #f0e4df;
+  --text-muted: #a68b8f;
+  --accent-red: #d9383a;
+  --accent-gold: #dfa343;
+  --accent-ok: #47c27c;
+  --bg-ok: #142c1f;
+  --border-ok: #2e7d52;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-root);
+  color: var(--text-main);
+  font-family: Inter, system-ui, sans-serif;
+}

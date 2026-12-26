@@ -1,0 +1,133 @@
+id = "ch00_05_capstone"
+chapter = 0
+order = 5
+is_capstone = true
+chapter_roman = "0.5"
+chapter_title = "Pre-Rust Primer"
+title = "Project: Log Alert Triage"
+subtitle = "Ch. 0 Capstone — Combine Option, Borrowing, Structs & Iterators"
+points = 150
+promotion = "Chapter 0 complete — Chapter 1 unlocked!"
+
+brief = '''
+Combine all four concepts from Chapter 0 into a small log-triage engine.
+
+Raw log lines arrive as `"service:level"` (e.g. `"disk:4"` or `"cpu: 2"`), alongside malformed lines that should be ignored safely. Implement `AlertTriage` to parse severity levels into `Option<u8>`, count alerts at or above `min_severity`, and report the highest matching severity.
+'''
+
+examples = '''
+AlertTriage::parse_level("disk:4")           => Some(4)
+AlertTriage::parse_level("bad_line")         => None
+
+let t = AlertTriage::new(3);
+t.critical_count(&["disk:4", "cpu:2", "bad", "mem:5"]) => 2
+t.highest_alert(&["disk:4", "cpu:2", "mem:5"])         => Some(5)
+t.highest_alert(&["cpu:1", "bad"])                     => None
+'''
+
+docs_why = '''
+Real Rust code rarely uses one paradigm in isolation: structs hold configuration (`min_severity`), slices borrow input logs without copying, `Option` absorbs malformed lines cleanly, and iterator chains (`filter_map`, `filter`, `max`) compose the pipeline without mutable state.
+'''
+
+docs_how = '''
+1. Split a borrowed `&str` once on `:` and parse the right side:
+~~~rust
+let (_, level) = raw.split_once(':')?;
+level.trim().parse::<u8>().ok()
+~~~
+
+2. Combine parsing and filtering in one iterator pass with `.filter_map(...)`:
+~~~rust
+logs.iter()
+    .filter_map(|line| Self::parse_level(line))
+    .filter(|&lvl| lvl >= self.min_severity)
+    .count()
+~~~
+
+3. Swap `.count()` for `.max()` in `highest_alert` to get `Option<u8>`.
+'''
+
+docs_under_the_hood = '''
+The `?` operator inside a function returning `Option` early-returns `None` if `split_once(':')` fails—replacing nested `if null` checks with a single character.
+
+`.filter_map()` unwraps every `Some(lvl)` and silently drops every `None` in one fused pass, allocating zero intermediate vectors.
+'''
+
+hints = [
+  'In `new`, return `Self { min_severity }`.',
+  "In `parse_level`, use `let (_, lvl) = raw.split_once(':')?; lvl.trim().parse().ok()` (or `match`).",
+  'In `critical_count`, chain `logs.iter().filter_map(|l| Self::parse_level(l)).filter(|&lvl| lvl >= self.min_severity).count()`.',
+  'In `highest_alert`, use the exact same pipeline ending in `.max()` instead of `.count()`.'
+]
+
+steward_tips = [
+  'Notice `parse_level` takes no `self`, so inside `impl AlertTriage` you call it as `Self::parse_level(line)`.',
+  'Passing this capstone unlocks Chapter 1 automatically.'
+]
+
+starter_code = '''
+// Ch. 0 Capstone: Log Alert Triage
+pub struct AlertTriage {
+    pub min_severity: u8,
+}
+
+impl AlertTriage {
+    pub fn new(min_severity: u8) -> Self {
+        let _ = min_severity;
+        Self { min_severity: 0 }
+    }
+
+    pub fn parse_level(raw: &str) -> Option<u8> {
+        let _ = raw;
+        None
+    }
+
+    pub fn critical_count(&self, logs: &[&str]) -> usize {
+        let _ = logs;
+        0
+    }
+
+    pub fn highest_alert(&self, logs: &[&str]) -> Option<u8> {
+        let _ = logs;
+        None
+    }
+}
+'''
+
+tests = '''
+#[test]
+fn constructs_triage_threshold() {
+    let t = AlertTriage::new(3);
+    assert_eq!(t.min_severity, 3);
+}
+
+#[test]
+fn parses_valid_and_malformed_lines() {
+    assert_eq!(AlertTriage::parse_level("disk:4"), Some(4));
+    assert_eq!(AlertTriage::parse_level("cpu: 2 "), Some(2));
+    assert_eq!(AlertTriage::parse_level("no_colon"), None);
+    assert_eq!(AlertTriage::parse_level("net:high"), None);
+}
+
+#[test]
+fn counts_critical_alerts_only() {
+    let t = AlertTriage::new(3);
+    let logs = ["disk:4", "cpu:2", "malformed", "mem:3", "gpu:5"];
+    assert_eq!(t.critical_count(&logs), 3);
+    assert_eq!(t.critical_count(&["ok:1", "bad"]), 0);
+}
+
+#[test]
+fn finds_highest_critical_severity() {
+    let t = AlertTriage::new(3);
+    assert_eq!(t.highest_alert(&["disk:4", "cpu:2", "mem:5"]), Some(5));
+    assert_eq!(t.highest_alert(&["cpu:1", "net:2", "bad"]), None);
+}
+'''
+
+requirements = [
+  { label = 'Store `min_severity` in `AlertTriage::new`', test_name = "constructs_triage_threshold" },
+  { label = 'Parse `"tag:level"` into `Option<u8>` in `parse_level`', test_name = "parses_valid_and_malformed_lines" },
+  { label = 'Count valid logs with level `>= self.min_severity` in `critical_count`', test_name = "counts_critical_alerts_only" },
+  { label = 'Return max critical severity as `Option<u8>` in `highest_alert`', test_name = "finds_highest_critical_severity" },
+]

@@ -1,0 +1,122 @@
+id = "ch00_03_structs"
+chapter = 0
+order = 3
+is_capstone = false
+chapter_roman = "0.3"
+chapter_title = "Pre-Rust Primer"
+title = "Structs & impl vs OOP"
+subtitle = "Ch. 0.3 — Separating Data Layout from Behaviour"
+points = 50
+promotion = "Structs cleared — next: Functional Iterators"
+
+brief = '''
+Rust has no `class` keyword and no inheritance hierarchies. Data layout is defined in a `struct`, and methods are attached separately inside an `impl` block.
+
+Complete the `Counter` constructor (`new`), mutating step (`tick`), and read-only check (`is_positive`).
+'''
+
+examples = '''
+let mut c = Counter::new(3);  => value: 0, step: 3
+c.tick();                     => value: 3
+c.is_positive()               => true
+'''
+
+docs_why = '''
+Deep OOP inheritance trees tangle memory layout with behaviour and hide dynamic dispatch behind virtual tables.
+
+By keeping data flat inside `struct` and putting behaviour in `impl` (and shared interfaces in `trait`), Rust gives predictable C-like memory layout alongside clean method syntax.
+'''
+
+docs_how = '''
+1. Associated constructor (no `self` parameter) returning `Self`:
+~~~rust
+pub fn new(step: i32) -> Self {
+    Self { value: 0, step }
+}
+~~~
+
+2. Mutating method taking `&mut self`:
+~~~rust
+pub fn tick(&mut self) {
+    self.value += self.step;
+}
+~~~
+
+3. Read-only method taking `&self`:
+~~~rust
+pub fn is_positive(&self) -> bool {
+    self.value > 0
+}
+~~~
+'''
+
+docs_under_the_hood = '''
+A `struct` carries no hidden object header or vtable pointer—`Counter` is literally 8 bytes (`two i32s`) on the stack.
+
+Calling `c.tick()` compiles directly to a static function call `Counter::tick(&mut c)` with zero indirection.
+'''
+
+hints = [
+  'In `new`, return `Self { value: 0, step }`.',
+  'In `tick`, write `self.value += self.step;`.',
+  'In `is_positive`, return `self.value > 0`.'
+]
+
+steward_tips = [
+  'Methods with `&self` only read the struct; `&mut self` mutates it; plain `self` consumes (moves) it.',
+  'Functions in `impl` without a `self` receiver (like `Counter::new`) are called with `::` instead of `.`.'
+]
+
+starter_code = '''
+// Ch. 0.3: Structs & impl
+pub struct Counter {
+    pub value: i32,
+    pub step: i32,
+}
+
+impl Counter {
+    pub fn new(step: i32) -> Self {
+        let _ = step;
+        Self { value: -1, step: 0 }
+    }
+
+    pub fn tick(&mut self) {
+        // Add `self.step` to `self.value`
+    }
+
+    pub fn is_positive(&self) -> bool {
+        false
+    }
+}
+'''
+
+tests = '''
+#[test]
+fn constructs_counter_at_zero() {
+    let c = Counter::new(5);
+    assert_eq!(c.value, 0);
+    assert_eq!(c.step, 5);
+}
+
+#[test]
+fn ticks_by_step_amount() {
+    let mut c = Counter::new(3);
+    c.tick();
+    c.tick();
+    assert_eq!(c.value, 6);
+}
+
+#[test]
+fn reports_positive_state() {
+    let mut c = Counter::new(2);
+    assert!(!c.is_positive());
+    c.tick();
+    assert!(c.is_positive());
+}
+'''
+
+requirements = [
+  { label = 'Initialise `value: 0` and `step` in `Counter::new`', test_name = "constructs_counter_at_zero" },
+  { label = 'Increment `self.value` by `self.step` in `tick`', test_name = "ticks_by_step_amount" },
+  { label = 'Return `self.value > 0` in `is_positive`', test_name = "reports_positive_state" },
+]
