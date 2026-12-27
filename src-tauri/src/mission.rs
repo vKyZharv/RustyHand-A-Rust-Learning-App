@@ -223,12 +223,10 @@ pub struct MissionView {
 }
 
 pub fn config_dir() -> Result<PathBuf, String> {
-    let base = if let Ok(xdg) = env::var("XDG_CONFIG_HOME") {
-        if !xdg.is_empty() {
-            PathBuf::from(xdg)
-        } else {
-            PathBuf::from(env::var("HOME").map_err(|e| e.to_string())?).join(".config")
-        }
+    let base = if cfg!(target_os = "windows") {
+        PathBuf::from(env::var("APPDATA").map_err(|e| e.to_string())?)
+    } else if let Some(xdg) = env::var("XDG_CONFIG_HOME").ok().filter(|s| !s.is_empty()) {
+        PathBuf::from(xdg)
     } else {
         PathBuf::from(env::var("HOME").map_err(|e| e.to_string())?).join(".config")
     };
@@ -473,8 +471,16 @@ pub fn open_config_dir() -> Result<(), String> {
 
 #[tauri::command]
 pub fn check_cargo() -> Result<String, String> {
-    let output = std::process::Command::new("cargo")
-        .arg("--version")
+    let mut cmd = std::process::Command::new("cargo");
+    cmd.arg("--version");
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+
+    let output = cmd
         .output()
         .map_err(|_| "cargo not found in PATH — install Rust via rustup.rs".to_string())?;
     if !output.status.success() {

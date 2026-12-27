@@ -33,9 +33,12 @@ pub struct RunResult {
 }
 
 fn runner_dir() -> Result<PathBuf, String> {
-    let base = match env::var("XDG_CACHE_HOME") {
-        Ok(xdg) if !xdg.is_empty() => PathBuf::from(xdg),
-        _ => PathBuf::from(env::var("HOME").map_err(|e| e.to_string())?).join(".cache"),
+    let base = if cfg!(target_os = "windows") {
+        PathBuf::from(env::var("LOCALAPPDATA").map_err(|e| e.to_string())?)
+    } else if let Some(xdg) = env::var("XDG_CACHE_HOME").ok().filter(|s| !s.is_empty()) {
+        PathBuf::from(xdg)
+    } else {
+        PathBuf::from(env::var("HOME").map_err(|e| e.to_string())?).join(".cache")
     };
     let dir = base.join("rustyhand").join("runner");
     fs::create_dir_all(dir.join("src")).map_err(|e| e.to_string())?;
@@ -92,16 +95,24 @@ fn execute_mission(id: &str, code: &str) -> Result<RunResult, String> {
     fs::write(dir.join("src/lib.rs"), source).map_err(|e| e.to_string())?;
 
     let started = Instant::now();
-    let output = Command::new("cargo")
-        .args(["test", "--color=never", "--", "--test-threads=1"])
+    let mut cmd = Command::new("cargo");
+    cmd.args(["test", "--color=never", "--", "--test-threads=1"])
         .current_dir(&dir)
-        .env("CARGO_TERM_COLOR", "never")
+        .env("CARGO_TERM_COLOR", "never");
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+
+    let output = cmd
         .output()
         .map_err(|e| format!("Failed to run cargo (is Rust installed in PATH?): {e}"))?;
 
     let elapsed_ms = started.elapsed().as_millis() as u64;
-    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+    let stdout = String::from_utf8_lossy(&output.stdout).replace("\r\n", "\n");
+    let stderr = String::from_utf8_lossy(&output.stderr).replace("\r\n", "\n");
 
     let compiled = stdout.contains("test result:");
     let audits = if compiled {
