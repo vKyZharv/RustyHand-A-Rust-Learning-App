@@ -77,6 +77,11 @@
   class="relative z-20 flex h-12 shrink-0 select-none items-center justify-between border-b border-[var(--border)] bg-[var(--bg-panel)] px-4 text-xs"
 >
   <div class="flex min-w-0 items-center gap-3">
+    <img
+      src="/inapp_favicon.png"
+      alt="RustyHand"
+      class="h-12 w-12 object-contain"
+    />
     <span class="shrink-0 font-mono text-sm font-black tracking-wider">
       <span class="text-[var(--accent-red)]">RUSTY</span><span class="text-[var(--accent-gold)]">HAND</span>
     </span>
