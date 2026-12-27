@@ -6,31 +6,38 @@ use std::{
 };
 use zip::ZipArchive;
 
-const DEFAULT_OXBLOOD_CSS: &str = r#"/* Oxblood Dark — Default Theme */
+const DEFAULT_CHAPTERS_ZIP: &[u8] = include_bytes!("../assets/default_chapters.zip");
+
+const DEFAULT_THEMES: &[(&str, &str)] = &[
+    (
+        "oxblood.css",
+        r#"/* Oxblood Dark — RustyHand External Theme */
 :root {
-  --bg-root: #140c0e;
-  --bg-panel: #1b1013;
-  --bg-card: #241519;
-  --bg-editor: #140c0e;
-  --bg-ok: #132b1c;
-  --border: #3b2228;
-  --border-soft: #2d1a1f;
+  --bg-root: #140a0d;
+  --bg-panel: #1c0f13;
+  --bg-card: #26141a;
+  --bg-editor: #150b0e;
+  --bg-ok: #13291c;
+  --border: #42222b;
+  --border-soft: #2e181f;
   --border-ok: #2e6b46;
-  --text-main: #f0e4df;
-  --text-muted: #9c8085;
+  --text-main: #f3e6e2;
+  --text-muted: #a38289;
   --accent-red: #d6454b;
-  --accent-gold: #dfa343;
-  --accent-ok: #52c77c;
+  --accent-gold: #e0a448;
+  --accent-ok: #54c77e;
 }
 .cm-editor { background-color: var(--bg-editor) !important; color: var(--text-main) !important; }
 .cm-gutters { background-color: var(--bg-panel) !important; color: var(--text-muted) !important; border-right: 1px solid var(--border-soft) !important; }
 .cm-activeLine, .cm-activeLineGutter { background-color: var(--bg-card) !important; }
 .cm-activeLineGutter { color: var(--accent-gold) !important; }
 .cm-cursor { border-left-color: var(--accent-gold) !important; }
-.cm-selectionBackground, .cm-focused .cm-selectionBackground { background-color: #4a232b !important; }
-"#;
-
-const DEFAULT_ESPRESSO_CSS: &str = r#"/* Espresso Dark */
+.cm-selectionBackground, .cm-focused .cm-selectionBackground { background-color: #4d222e !important; }
+"#,
+    ),
+    (
+        "espresso_dark.css",
+        r#"/* Espresso Dark — RustyHand External Theme */
 :root {
   --bg-root: #120d0b;
   --bg-panel: #1a1310;
@@ -52,7 +59,87 @@ const DEFAULT_ESPRESSO_CSS: &str = r#"/* Espresso Dark */
 .cm-activeLineGutter { color: var(--accent-gold) !important; }
 .cm-cursor { border-left-color: var(--accent-gold) !important; }
 .cm-selectionBackground, .cm-focused .cm-selectionBackground { background-color: #4a3428 !important; }
-"#;
+"#,
+    ),
+    (
+        "gruvbox_dark.css",
+        r#"/* Gruvbox Material Dark — RustyHand External Theme */
+:root {
+  --bg-root: #181a1b;
+  --bg-panel: #1f2223;
+  --bg-card: #292c2d;
+  --bg-editor: #1b1d1e;
+  --bg-ok: #1d2b1c;
+  --border: #423c36;
+  --border-soft: #312d29;
+  --border-ok: #4d6b3c;
+  --text-main: #ebdbb2;
+  --text-muted: #a89984;
+  --accent-red: #ea6962;
+  --accent-gold: #d8a657;
+  --accent-ok: #a9b665;
+}
+.cm-editor { background-color: var(--bg-editor) !important; color: var(--text-main) !important; }
+.cm-gutters { background-color: var(--bg-panel) !important; color: var(--text-muted) !important; border-right: 1px solid var(--border-soft) !important; }
+.cm-activeLine, .cm-activeLineGutter { background-color: var(--bg-card) !important; }
+.cm-activeLineGutter { color: var(--accent-gold) !important; }
+.cm-cursor { border-left-color: var(--accent-gold) !important; }
+.cm-selectionBackground, .cm-focused .cm-selectionBackground { background-color: #4a3f35 !important; }
+"#,
+    ),
+    (
+        "tokyo_night.css",
+        r#"/* Tokyo Night — RustyHand External Theme */
+:root {
+  --bg-root: #13141c;
+  --bg-panel: #1a1b26;
+  --bg-card: #232638;
+  --bg-editor: #16161e;
+  --bg-ok: #152b26;
+  --border: #363b54;
+  --border-soft: #262a3d;
+  --border-ok: #2f6e5c;
+  --text-main: #d5defa;
+  --text-muted: #848cb5;
+  --accent-red: #f7768e;
+  --accent-gold: #e0af68;
+  --accent-ok: #9ece6a;
+}
+.cm-editor { background-color: var(--bg-editor) !important; color: var(--text-main) !important; }
+.cm-gutters { background-color: var(--bg-panel) !important; color: var(--text-muted) !important; border-right: 1px solid var(--border-soft) !important; }
+.cm-activeLine, .cm-activeLineGutter { background-color: var(--bg-card) !important; }
+.cm-activeLineGutter { color: var(--accent-gold) !important; }
+.cm-cursor { border-left-color: var(--accent-gold) !important; }
+.cm-selectionBackground, .cm-focused .cm-selectionBackground { background-color: #364a82 !important; }
+"#,
+    ),
+    (
+        "everforest_dark.css",
+        r#"/* Everforest Dark — RustyHand External Theme */
+:root {
+  --bg-root: #1c2220;
+  --bg-panel: #232a27;
+  --bg-card: #2d3632;
+  --bg-editor: #1f2623;
+  --bg-ok: #1e3324;
+  --border: #435049;
+  --border-soft: #323c37;
+  --border-ok: #4e7a52;
+  --text-main: #e6dec8;
+  --text-muted: #93a194;
+  --accent-red: #e67e80;
+  --accent-gold: #dbbc7f;
+  --accent-ok: #a7c080;
+}
+.cm-editor { background-color: var(--bg-editor) !important; color: var(--text-main) !important; }
+.cm-gutters { background-color: var(--bg-panel) !important; color: var(--text-muted) !important; border-right: 1px solid var(--border-soft) !important; }
+.cm-activeLine, .cm-activeLineGutter { background-color: var(--bg-card) !important; }
+.cm-activeLineGutter { color: var(--accent-gold) !important; }
+.cm-cursor { border-left-color: var(--accent-gold) !important; }
+.cm-selectionBackground, .cm-focused .cm-selectionBackground { background-color: #3f5247 !important; }
+"#,
+    ),
+];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Requirement {
@@ -151,21 +238,86 @@ pub fn config_dir() -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-fn missions_dir() -> Result<PathBuf, String> {
+fn raw_missions_dir() -> Result<PathBuf, String> {
     Ok(config_dir()?.join("missions"))
+}
+
+fn extract_zip_to_dir(bytes: &[u8], filename: &str, root: &Path) -> Result<usize, String> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes))
+        .map_err(|e| format!("Invalid zip archive: {e}"))?;
+
+    let mut staged: Vec<(PathBuf, String)> = Vec::new();
+    for i in 0..archive.len() {
+        let mut entry = archive.by_index(i).map_err(|e| e.to_string())?;
+        if entry.is_dir() {
+            continue;
+        }
+        let Some(rel_path) = entry.enclosed_name() else {
+            continue;
+        };
+        if rel_path.extension().and_then(|s| s.to_str()) != Some("mis") {
+            continue;
+        }
+        let mut content = String::new();
+        entry
+            .read_to_string(&mut content)
+            .map_err(|e| format!("{}: {e}", rel_path.display()))?;
+        let _: MissionFile = toml::from_str(&content)
+            .map_err(|e| format!("Invalid mission {}: {e}", rel_path.display()))?;
+        staged.push((rel_path, content));
+    }
+
+    if staged.is_empty() {
+        return Err("No .mis files found inside the zip archive".into());
+    }
+
+    let has_folder = staged.iter().all(|(p, _)| p.components().count() > 1);
+    let fallback_folder = Path::new(filename)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("imported_chapter")
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect::<String>();
+
+    for (rel_path, content) in &staged {
+        let dest = if has_folder {
+            root.join(rel_path)
+        } else {
+            root.join(&fallback_folder).join(rel_path)
+        };
+        if let Some(parent) = dest.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        fs::write(&dest, content).map_err(|e| format!("{}: {e}", dest.display()))?;
+    }
+
+    Ok(staged.len())
+}
+
+fn missions_dir() -> Result<PathBuf, String> {
+    let dir = raw_missions_dir()?;
+    let mut existing = Vec::new();
+    collect_mis_files(&dir, &mut existing)?;
+    if existing.is_empty() {
+        extract_zip_to_dir(DEFAULT_CHAPTERS_ZIP, "default_chapters.zip", &dir)?;
+    }
+    Ok(dir)
 }
 
 fn themes_dir() -> Result<PathBuf, String> {
     let dir = config_dir()?.join("themes");
-    let has_css = fs::read_dir(&dir)
-        .map_err(|e| e.to_string())?
-        .filter_map(|e| e.ok())
-        .any(|e| e.path().extension().and_then(|s| s.to_str()) == Some("css"));
-
-    if !has_css {
-        fs::write(dir.join("oxblood.css"), DEFAULT_OXBLOOD_CSS).map_err(|e| e.to_string())?;
-        fs::write(dir.join("espresso_dark.css"), DEFAULT_ESPRESSO_CSS)
-            .map_err(|e| e.to_string())?;
+    for (filename, css) in DEFAULT_THEMES {
+        let path = dir.join(filename);
+        if !path.is_file() {
+            fs::write(&path, css).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
     }
     Ok(dir)
 }
@@ -284,63 +436,8 @@ pub fn load_theme(name: String) -> Result<String, String> {
 
 #[tauri::command]
 pub fn import_chapter_zip(filename: String, bytes: Vec<u8>) -> Result<usize, String> {
-    let mut archive = ZipArchive::new(Cursor::new(bytes))
-        .map_err(|e| format!("Invalid zip archive: {e}"))?;
-
-    let mut staged: Vec<(PathBuf, String)> = Vec::new();
-    for i in 0..archive.len() {
-        let mut entry = archive.by_index(i).map_err(|e| e.to_string())?;
-        if entry.is_dir() {
-            continue;
-        }
-        let Some(rel_path) = entry.enclosed_name() else {
-            continue;
-        };
-        if rel_path.extension().and_then(|s| s.to_str()) != Some("mis") {
-            continue;
-        }
-        let mut content = String::new();
-        entry
-            .read_to_string(&mut content)
-            .map_err(|e| format!("{}: {e}", rel_path.display()))?;
-        let _: MissionFile = toml::from_str(&content)
-            .map_err(|e| format!("Invalid mission {}: {e}", rel_path.display()))?;
-        staged.push((rel_path, content));
-    }
-
-    if staged.is_empty() {
-        return Err("No .mis files found inside the zip archive".into());
-    }
-
-    let root = missions_dir()?;
-    let has_folder = staged.iter().all(|(p, _)| p.components().count() > 1);
-    let fallback_folder = Path::new(&filename)
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("imported_chapter")
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect::<String>();
-
-    for (rel_path, content) in &staged {
-        let dest = if has_folder {
-            root.join(rel_path)
-        } else {
-            root.join(&fallback_folder).join(rel_path)
-        };
-        if let Some(parent) = dest.parent() {
-            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-        }
-        fs::write(&dest, content).map_err(|e| format!("{}: {e}", dest.display()))?;
-    }
-
-    Ok(staged.len())
+    let root = raw_missions_dir()?;
+    extract_zip_to_dir(&bytes, &filename, &root)
 }
 
 #[tauri::command]
