@@ -6,6 +6,7 @@
   let outputOpen = $state(true);
   let canUndo = $state(false);
   let canRedo = $state(false);
+  let formatting = $state(false);
   let openDrawer = $state<"none" | "memory" | "clipboard">("none");
   let memoryLabel = $state("");
   let toast = $state("");
@@ -22,7 +23,23 @@
     toast = msg;
     setTimeout(() => {
       if (toast === msg) toast = "";
-    }, 1600);
+    }, 1800);
+  }
+
+  function showFormatError(err: string) {
+    flash(err.includes("rustfmt not found") ? "rustfmt not found" : "Format failed (check syntax)");
+  }
+
+  async function handleFormat() {
+    if (formatting) return;
+    formatting = true;
+    try {
+      const err = await editorRef.doFormat();
+      if (err) showFormatError(err);
+      else flash("Formatted");
+    } finally {
+      formatting = false;
+    }
   }
 
   async function handleCopy() {
@@ -151,6 +168,18 @@
         class="cursor-pointer rounded border border-[var(--border-soft)] bg-[var(--bg-card)] px-2 py-0.5 text-[var(--text-muted)] hover:border-[var(--border)] hover:text-[var(--text-main)]"
       >
         Paste
+      </button>
+
+      <span class="mx-1 h-3.5 w-px bg-[var(--border)]"></span>
+
+      <button
+        type="button"
+        disabled={formatting}
+        title="Format with rustfmt (Shift+Alt+F)"
+        onclick={handleFormat}
+        class="cursor-pointer rounded border border-[var(--border-soft)] bg-[var(--bg-card)] px-2 py-0.5 text-[var(--text-muted)] hover:border-[var(--border)] hover:text-[var(--accent-gold)] disabled:cursor-wait disabled:opacity-40"
+      >
+        {formatting ? "Formatting..." : "Format"}
       </button>
     </div>
 
@@ -284,8 +313,11 @@
     bind:this={editorRef}
     {missionKey}
     value={store.code}
+    starterCode={store.current?.starter_code ?? ""}
+    diagnostics={store.result?.diagnostics ?? []}
     onChange={(next) => store.updateCode(next)}
     onRun={() => store.run()}
+    onFormatError={showFormatError}
     onHistoryChange={(u, r) => {
       canUndo = u;
       canRedo = r;

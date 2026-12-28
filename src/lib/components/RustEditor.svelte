@@ -3,22 +3,33 @@
   import { EditorState, Prec } from "@codemirror/state";
   import { EditorView, keymap } from "@codemirror/view";
   import { basicSetup } from "codemirror";
-  import { indentWithTab, undo, redo, undoDepth, redoDepth } from "@codemirror/commands";
+  import { undo, redo, undoDepth, redoDepth } from "@codemirror/commands";
   import { rust } from "@codemirror/lang-rust";
-  import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-  import { tags as t } from "@lezer/highlight";
+  import { lintGutter, setDiagnostics } from "@codemirror/lint";
+  import { toCmDiagnostics, type RustDiagnostic } from "#lib/editor/rustDiagnostics";
+  import {
+    formatEditorWithRustfmt,
+    rustEditorUpgrades,
+    setStarterCodeEffect,
+  } from "#lib/editor/rustExtensions";
 
   let {
     missionKey,
     value,
+    starterCode = "",
+    diagnostics = [],
     onChange,
     onRun,
+    onFormatError,
     onHistoryChange,
   }: {
     missionKey: string;
     value: string;
+    starterCode?: string;
+    diagnostics?: RustDiagnostic[];
     onChange: (next: string) => void;
     onRun: () => void;
+    onFormatError?: (msg: string) => void;
     onHistoryChange?: (canUndo: boolean, canRedo: boolean) => void;
   } = $props();
 
@@ -27,47 +38,34 @@
   let activeKey = "";
   const stateCache = new Map<string, EditorState>();
 
-  const oxbloodTheme = EditorView.theme(
-    {
-      "&": {
-        height: "100%",
-        backgroundColor: "#140c0e",
-        color: "#f0e4df",
-        fontSize: "12.5px",
-        fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-      },
-      ".cm-scroller": { overflow: "auto", lineHeight: "1.6" },
-      ".cm-content": { padding: "12px 0", caretColor: "#dfa343" },
-      ".cm-gutters": {
-        backgroundColor: "#190f12",
-        color: "#6e5257",
-        borderRight: "1px solid #351f24",
-      },
-      ".cm-activeLine": { backgroundColor: "#241418" },
-      ".cm-activeLineGutter": { backgroundColor: "#241418", color: "#dfa343" },
-      ".cm-cursor": { borderLeftColor: "#dfa343" },
-      "&.cm-focused .cm-selectionBackground, .cm-selectionBackground": {
-        backgroundColor: "#542329",
-      },
+  const baseTheme = EditorView.theme({
+    "&": {
+      height: "100%",
+      backgroundColor: "var(--bg-editor)",
+      color: "var(--text-main)",
+      fontSize: "12.5px",
+      fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
     },
-    { dark: true }
-  );
-
-  const oxbloodHighlight = HighlightStyle.define([
-    { tag: [t.keyword, t.controlKeyword, t.modifier], color: "#e85d63" },
-    { tag: [t.typeName, t.className, t.macroName], color: "#dfa343" },
-    { tag: [t.function(t.variableName), t.definition(t.variableName)], color: "#f5c97a" },
-    { tag: [t.number, t.bool, t.constant(t.variableName)], color: "#d68c58" },
-    { tag: t.string, color: "#7ec699" },
-    { tag: t.comment, color: "#7a5e63", fontStyle: "italic" },
-    { tag: t.operator, color: "#d49da4" },
-  ]);
+    ".cm-scroller": { overflow: "auto", lineHeight: "1.6" },
+    ".cm-content": { padding: "12px 0", caretColor: "var(--accent-gold)" },
+    ".cm-gutters": {
+      backgroundColor: "var(--bg-panel)",
+      color: "var(--text-muted)",
+      borderRight: "1px solid var(--border-soft)",
+    },
+    ".cm-activeLine": { backgroundColor: "var(--bg-card)" },
+    ".cm-activeLineGutter": {
+      backgroundColor: "var(--bg-card)",
+      color: "var(--accent-gold)",
+    },
+    ".cm-cursor": { borderLeftColor: "var(--accent-gold)" },
+  });
 
   function syncHistory(state: EditorState) {
     onHistoryChange?.(undoDepth(state) > 0, redoDepth(state) > 0);
   }
 
-  function buildState(doc: string): EditorState {
+  function buildState(doc: string, starter: string): EditorState {
     const runKeymap = Prec.highest(
       keymap.of([
         {
@@ -77,18 +75,18 @@
             return true;
           },
         },
-        indentWithTab,
       ])
     );
 
-    return EditorState.create({
+    const state = EditorState.create({
       doc,
       extensions: [
         runKeymap,
         basicSetup,
         rust(),
-        oxbloodTheme,
-        syntaxHighlighting(oxbloodHighlight),
+        baseTheme,
+        lintGutter(),
+        ...rustEditorUpgrades((err) => onFormatError?.(err)),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
             onChange(update.state.doc.toString());
@@ -97,6 +95,8 @@
         }),
       ],
     });
+
+    return state.update({ effects: setStarterCodeEffect.of(starter) }).state;
   }
 
   export function doUndo() {
@@ -111,6 +111,14 @@
     redo(view);
     view.focus();
     syncHistory(view.state);
+  }
+
+  export async function doFormat(): Promise<string | null> {
+    if (!view) return null;
+    const err = await formatEditorWithRustfmt(view);
+    view.focus();
+    syncHistory(view.state);
+    return err;
   }
 
   export function getSelectionOrAll(): { text: string; wasSelection: boolean } {
@@ -134,7 +142,7 @@
 
   onMount(() => {
     activeKey = missionKey;
-    const initial = buildState(value);
+    const initial = buildState(value, starterCode);
     view = new EditorView({ state: initial, parent: host });
     syncHistory(initial);
 
@@ -144,15 +152,21 @@
     };
   });
 
+  // Sync mission switches and external value changes (Reset / Memory restore)
   $effect(() => {
     if (!view) return;
+    const currentStarter = starterCode;
+
     if (missionKey !== activeKey) {
       if (activeKey) stateCache.set(activeKey, view.state);
       activeKey = missionKey;
       const cached = stateCache.get(missionKey);
       const nextState =
-        cached && cached.doc.toString() === value ? cached : buildState(value);
+        cached && cached.doc.toString() === value
+          ? cached
+          : buildState(value, currentStarter);
       view.setState(nextState);
+      view.dispatch({ effects: setStarterCodeEffect.of(currentStarter) });
       syncHistory(nextState);
       return;
     }
@@ -164,6 +178,14 @@
       });
       syncHistory(view.state);
     }
+  });
+
+  // Sync inline rustc diagnostics whenever RunResult updates
+  $effect(() => {
+    if (!view) return;
+    const _key = missionKey;
+    const list = diagnostics;
+    view.dispatch(setDiagnostics(view.state, toCmDiagnostics(view.state.doc, list)));
   });
 </script>
 

@@ -5,12 +5,14 @@
   type DocBlock = { kind: "code" | "text"; content: string };
 
   let activeSection = $state<"why" | "how" | "hood">("why");
+  let showOverview = $state(true);
   let tipIndex = $state(0);
   let mascotMissing = $state(false);
 
   $effect(() => {
     store.current?.id;
     activeSection = "why";
+    showOverview = true;
     tipIndex = 0;
   });
 
@@ -34,25 +36,76 @@
     return m.steward_note ? [m.steward_note] : [];
   });
 
+  const hasLesson = $derived(Boolean(store.current?.lesson?.trim()));
+
+  const hasTabbedDocs = $derived(
+    Boolean(
+      store.current?.docs_why?.trim() ||
+        store.current?.docs_how?.trim() ||
+        store.current?.docs_under_the_hood?.trim()
+    )
+  );
+
   const activeDocText = $derived.by(() => {
     const m = store.current;
     if (!m) return "";
-    if (!m.docs_why && !m.docs_how && !m.docs_under_the_hood) {
-      return m.lesson;
-    }
-    if (activeSection === "why") return m.docs_why || m.lesson;
-    if (activeSection === "how") return m.docs_how || m.lesson;
-    return m.docs_under_the_hood || m.docs_how || m.lesson;
+    if (activeSection === "why") return m.docs_why || m.docs_how || "";
+    if (activeSection === "how") return m.docs_how || m.docs_why || "";
+    return m.docs_under_the_hood || m.docs_how || m.docs_why || "";
   });
 
-function parseBlocks(raw: string): DocBlock[] {
+  function splitIndentedCode(raw: string): DocBlock[] {
+    const lines = raw.split("\n");
+    const blocks: DocBlock[] = [];
+    let buf: string[] = [];
+    let inCode = false;
+
+    const flush = () => {
+      const content = buf.join("\n").trim();
+      if (content) blocks.push({ kind: inCode ? "code" : "text", content });
+      buf = [];
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const isBlank = line.trim() === "";
+      const isIndented = line.startsWith("    ");
+
+      if (inCode) {
+        if (isIndented) {
+          buf.push(line.slice(4));
+        } else if (isBlank && lines[i + 1]?.startsWith("    ")) {
+          buf.push("");
+        } else {
+          flush();
+          inCode = false;
+          if (!isBlank) buf.push(line);
+        }
+      } else if (isIndented) {
+        flush();
+        inCode = true;
+        buf.push(line.slice(4));
+      } else {
+        buf.push(line);
+      }
+    }
+
+    flush();
+    return blocks;
+  }
+
+  function parseBlocks(raw: string): DocBlock[] {
     const parts = raw.trim().split(/(?:```|~~~)(?:rust)?\n?/);
-    return parts
-      .map((content, i) => ({
-        kind: (i % 2 === 1 ? "code" : "text") as "code" | "text",
-        content: content.trim(),
-      }))
-      .filter((b) => b.content.length > 0);
+    const out: DocBlock[] = [];
+    parts.forEach((part, i) => {
+      if (i % 2 === 1) {
+        const content = part.trim();
+        if (content) out.push({ kind: "code", content });
+      } else {
+        out.push(...splitIndentedCode(part));
+      }
+    });
+    return out;
   }
 
   function tokenize(text: string): { text: string; code: boolean }[] {
@@ -76,44 +129,94 @@ function parseBlocks(raw: string): DocBlock[] {
       <span class="font-mono text-[11px] font-bold tracking-widest text-[var(--accent-gold)] uppercase">
         Concept Docs
       </span>
-      <div class="flex items-center gap-1 font-mono text-[10px]">
-        {#each [["why", "Why"], ["how", "How"], ["hood", "Under the Hood"]] as [key, label] (key)}
-          <button
-            type="button"
-            onclick={() => (activeSection = key as typeof activeSection)}
-            class={[
-              "cursor-pointer rounded px-2 py-0.5 transition",
-              activeSection === key
-                ? "bg-[var(--bg-panel)] font-semibold text-[var(--text-main)]"
-                : "text-[var(--text-muted)] hover:text-[var(--text-main)]",
-            ]}
-          >
-            {label}
-          </button>
-        {/each}
-      </div>
+      {#if hasLesson && hasTabbedDocs}
+        <button
+          type="button"
+          onclick={() => (showOverview = !showOverview)}
+          class="cursor-pointer font-mono text-[10px] text-[var(--text-muted)] transition hover:text-[var(--text-main)]"
+        >
+          {showOverview ? "Hide Overview" : "Show Overview"}
+        </button>
+      {/if}
     </div>
 
-    <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 text-xs leading-relaxed">
-      {#each parseBlocks(activeDocText) as block, i (i)}
-        {#if block.kind === "code"}
-          <pre
-            class="overflow-x-auto rounded-md border border-[var(--border-soft)] bg-[var(--bg-editor)] p-3 font-mono text-[11px] leading-relaxed text-[#f5c97a]"
-          >{block.content}</pre>
-        {:else}
-          <p class="whitespace-pre-line text-[var(--text-main)]/90">
-            {#each tokenize(block.content) as seg}
-              {#if seg.code}
-                <code class="rounded bg-[var(--bg-root)] px-1 py-0.5 font-mono text-[11px] text-[var(--accent-gold)]">
-                  {seg.text}
-                </code>
-              {:else}
-                {seg.text}
-              {/if}
-            {/each}
-          </p>
-        {/if}
-      {/each}
+    <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      {#if hasLesson && (showOverview || !hasTabbedDocs) && store.current}
+        <div
+          class={[
+            "flex flex-col gap-2.5 bg-[var(--bg-card)]/45 p-4 text-xs leading-relaxed",
+            hasTabbedDocs ? "border-b border-[var(--border)]" : "",
+          ]}
+        >
+          <span class="font-mono text-[10px] font-bold tracking-widest text-[var(--accent-gold)] uppercase">
+            Overview
+          </span>
+          {#each parseBlocks(store.current.lesson) as block, i (i)}
+            {#if block.kind === "code"}
+              <pre
+                class="overflow-x-auto rounded-md border border-[var(--border-soft)] bg-[var(--bg-editor)] p-3 font-mono text-[11px] leading-relaxed text-[#f5c97a]"
+              >{block.content}</pre>
+            {:else}
+              <p class="whitespace-pre-line text-[var(--text-main)]/95">
+                {#each tokenize(block.content) as seg}
+                  {#if seg.code}
+                    <code class="rounded bg-[var(--bg-root)] px-1 py-0.5 font-mono text-[11px] text-[var(--accent-gold)]">
+                      {seg.text}
+                    </code>
+                  {:else}
+                    {seg.text}
+                  {/if}
+                {/each}
+              </p>
+            {/if}
+          {/each}
+        </div>
+      {/if}
+
+      {#if hasTabbedDocs}
+        <!-- Sticky Tab Bar -->
+        <div
+          class="sticky top-0 z-10 flex shrink-0 items-center gap-1 border-b border-[var(--border)] bg-[var(--bg-card)] px-3 py-2 font-mono text-[10px]"
+        >
+          {#each [["why", "Why"], ["how", "How"], ["hood", "Under the Hood"]] as [key, label] (key)}
+            <button
+              type="button"
+              onclick={() => (activeSection = key as typeof activeSection)}
+              class={[
+                "cursor-pointer rounded px-2 py-0.5 transition",
+                activeSection === key
+                  ? "bg-[var(--bg-panel)] font-semibold text-[var(--text-main)]"
+                  : "text-[var(--text-muted)] hover:text-[var(--text-main)]",
+              ]}
+            >
+              {label}
+            </button>
+          {/each}
+        </div>
+
+        <!-- Active Tab Body -->
+        <div class="flex flex-col gap-3 p-4 text-xs leading-relaxed">
+          {#each parseBlocks(activeDocText) as block, i (i)}
+            {#if block.kind === "code"}
+              <pre
+                class="overflow-x-auto rounded-md border border-[var(--border-soft)] bg-[var(--bg-editor)] p-3 font-mono text-[11px] leading-relaxed text-[#f5c97a]"
+              >{block.content}</pre>
+            {:else}
+              <p class="whitespace-pre-line text-[var(--text-main)]/90">
+                {#each tokenize(block.content) as seg}
+                  {#if seg.code}
+                    <code class="rounded bg-[var(--bg-root)] px-1 py-0.5 font-mono text-[11px] text-[var(--accent-gold)]">
+                      {seg.text}
+                    </code>
+                  {:else}
+                    {seg.text}
+                  {/if}
+                {/each}
+              </p>
+            {/if}
+          {/each}
+        </div>
+      {/if}
     </div>
   </div>
 

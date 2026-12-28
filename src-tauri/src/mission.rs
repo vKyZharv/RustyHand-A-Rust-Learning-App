@@ -10,29 +10,120 @@ const DEFAULT_CHAPTERS_ZIP: &[u8] = include_bytes!("../assets/default_chapters.z
 
 const DEFAULT_THEMES: &[(&str, &str)] = &[
     (
-        "oxblood.css",
-        r#"/* Oxblood Dark — RustyHand External Theme */
+        "midnight_sapphire.css",
+        r#"/* Midnight Sapphire — RustyHand External Theme */
 :root {
-  --bg-root: #140a0d;
-  --bg-panel: #1c0f13;
-  --bg-card: #26141a;
-  --bg-editor: #150b0e;
-  --bg-ok: #13291c;
-  --border: #42222b;
-  --border-soft: #2e181f;
-  --border-ok: #2e6b46;
-  --text-main: #f3e6e2;
-  --text-muted: #a38289;
-  --accent-red: #d6454b;
-  --accent-gold: #e0a448;
-  --accent-ok: #54c77e;
+  --bg-root: #110b22;
+  --bg-panel: #16122e;
+  --bg-card: #1d1d42;
+  --bg-editor: #100d24;
+  --bg-ok: #10292b;
+  --border: #2e3b73;
+  --border-soft: #21274f;
+  --border-ok: #28736b;
+  --text-main: #e6ecff;
+  --text-muted: #8f9bc9;
+  --accent-red: #9b5de5;
+  --accent-gold: #5ea1ff;
+  --accent-ok: #4fd1a5;
+}
+.workbench-shell { background-image: linear-gradient(135deg, rgba(112, 48, 204, 0.16) 0%, rgba(28, 92, 224, 0.15) 100%); }
+.cm-editor { background-color: var(--bg-editor) !important; color: var(--text-main) !important; }
+.cm-gutters { background-color: var(--bg-panel) !important; color: var(--text-muted) !important; border-right: 1px solid var(--border-soft) !important; }
+.cm-activeLine, .cm-activeLineGutter { background-color: var(--bg-card) !important; }
+.cm-activeLineGutter { color: var(--accent-gold) !important; }
+.cm-cursor { border-left-color: var(--accent-gold) !important; }
+.cm-selectionBackground, .cm-focused .cm-selectionBackground { background-color: #293d7a !important; }
+"#,
+    ),
+    (
+        "french_wine_dark.css",
+        r#"/* French Wine Dark — RustyHand External Theme */
+:root {
+  --bg-root: #13080e;
+  --bg-panel: #1c0c15;
+  --bg-card: #28121f;
+  --bg-editor: #150910;
+  --bg-ok: #13291e;
+  --border: #4d2239;
+  --border-soft: #341727;
+  --border-ok: #2f6e4e;
+  --text-main: #f6e8ee;
+  --text-muted: #ab8295;
+  --accent-red: #c4335b;
+  --accent-gold: #e6bc70;
+  --accent-ok: #59c987;
 }
 .cm-editor { background-color: var(--bg-editor) !important; color: var(--text-main) !important; }
 .cm-gutters { background-color: var(--bg-panel) !important; color: var(--text-muted) !important; border-right: 1px solid var(--border-soft) !important; }
 .cm-activeLine, .cm-activeLineGutter { background-color: var(--bg-card) !important; }
 .cm-activeLineGutter { color: var(--accent-gold) !important; }
 .cm-cursor { border-left-color: var(--accent-gold) !important; }
-.cm-selectionBackground, .cm-focused .cm-selectionBackground { background-color: #4d222e !important; }
+.cm-selectionBackground, .cm-focused .cm-selectionBackground { background-color: #59203c !important; }
+"#,
+    ),
+    (
+        "french_wine_light.css",
+        r#"/* French Wine Light — RustyHand External Theme */
+:root {
+  --bg-root: #f3e9e6;
+  --bg-panel: #faf4f2;
+  --bg-card: #efe2de;
+  --bg-editor: #fffbfa;
+  --bg-ok: #e1f2e7;
+  --border: #d4b8be;
+  --border-soft: #e6d3d6;
+  --border-ok: #6eb58c;
+  --text-main: #2b1118;
+  --text-muted: #75505a;
+  --accent-red: #8c1d3b;
+  --accent-gold: #9e5d18;
+  --accent-ok: #227a4d;
+}
+.bg-emblem-layer { filter: invert(1); opacity: 0.06; }
+pre { color: var(--text-main) !important; }
+.cm-editor { background-color: var(--bg-editor) !important; color: var(--text-main) !important; }
+.cm-gutters { background-color: var(--bg-panel) !important; color: var(--text-muted) !important; border-right: 1px solid var(--border-soft) !important; }
+.cm-activeLine, .cm-activeLineGutter { background-color: var(--bg-card) !important; }
+.cm-activeLineGutter { color: var(--accent-gold) !important; }
+.cm-cursor { border-left-color: var(--accent-red) !important; }
+.cm-selectionBackground, .cm-focused .cm-selectionBackground { background-color: #e8c5ce !important; }
+"#,
+    ),
+    (
+        "porcelain_obsidian.css",
+        r#"/* Porcelain & Obsidian — Semi-White UI + Dark Editor Theme */
+:root {
+  --bg-root: #e4e1da;
+  --bg-panel: #f5f3ee;
+  --bg-card: #eae7df;
+  --bg-editor: #15171c;
+  --bg-ok: #dff0e6;
+  --border: #cbc7bc;
+  --border-soft: #ddd9cf;
+  --border-ok: #59a67a;
+  --text-main: #181a20;
+  --text-muted: #4f5563;
+  --accent-red: #c93b47;
+  --accent-gold: #8c560d;
+  --accent-ok: #1b7345;
+}
+.bg-emblem-layer { filter: invert(1); opacity: 0.05; }
+[class*="bg-[var(--bg-editor)]"] {
+  --text-main: #e8ecf4;
+  --text-muted: #9aa3b8;
+  --accent-gold: #e5b567;
+  --accent-ok: #5cd68d;
+  --border: #2e3442;
+  --border-soft: #242936;
+  color: #e8ecf4;
+}
+.cm-editor, .workbench-shell .cm-editor { background-color: color-mix(in srgb, var(--bg-editor) 94%, transparent) !important; color: #e8ecf4 !important; }
+.cm-gutters, .workbench-shell .cm-gutters { background-color: color-mix(in srgb, #1c1f26 94%, transparent) !important; color: #8b94a8 !important; border-right: 1px solid #292d38 !important; }
+.cm-activeLine, .cm-activeLineGutter, .workbench-shell .cm-activeLine, .workbench-shell .cm-activeLineGutter { background-color: color-mix(in srgb, #242938 85%, transparent) !important; }
+.cm-activeLineGutter { color: #e5b567 !important; }
+.cm-cursor { border-left-color: #e5b567 !important; }
+.cm-selectionBackground, .cm-focused .cm-selectionBackground { background-color: #314166 !important; }
 "#,
     ),
     (
